@@ -1,0 +1,330 @@
+\documentclass[journal]{IEEEtran}
+
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsfonts,bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{cite}
+\usepackage{xcolor}
+\usepackage{url}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+\thinmuskip=2mu
+\medmuskip=2mu plus 1mu minus 1mu
+\thickmuskip=2.5mu plus 1mu minus 1mu
+
+\setlength{\textfloatsep}{2.2pt plus 0.4pt minus 0.2pt}
+\setlength{\dbltextfloatsep}{2.2pt plus 0.4pt minus 0.2pt}
+\setlength{\floatsep}{1.8pt plus 0.3pt minus 0.2pt}
+\setlength{\abovecaptionskip}{0.5pt}
+\setlength{\belowcaptionskip}{0.3pt}
+\setlength{\abovedisplayskip}{1.4pt plus 0.3pt minus 0.2pt}
+\setlength{\belowdisplayskip}{1.4pt plus 0.3pt minus 0.2pt}
+\renewcommand{\IEEEbibitemsep}{0.0pt}
+
+\begin{document}
+	
+\title{Continual MAPPO for Mobility-Aware 6G Multi-STAR-RIS Indoor NOMA Networks}
+	
+\author{Sepehr~Rahmani, Sana~Rahmani, and~Sina~Rahmani%
+	\thanks{Sepehr and Sana Rahmani are with EE \& Eng.\ Physics, Imam Khomeini Int.\ Univ., Qazvin, Iran (sepsr2679@gmail.com; sanaw.rah@gmail.com). Sina Rahmani is with CE, Islamic Azad Univ., Qazvin, Iran (sinarahmani82@gmail.com). Code: \url{https://github.com/SepSR/Continual-MAPPO-Multi-STAR-RIS-6G}. (Corr.\ author: Sepehr Rahmani.)}}
+	
+	\maketitle
+	
+	\begin{abstract}
+		Indoor $28$~GHz concrete loss motivates simultaneously transmitting and reflecting reconfigurable intelligent surfaces (STAR-RISs), yet mobility and shutters induce forgetting in multi-agent RL (MARL). We propose localization-free, BS-hosted Residual Continual MAPPO for coupled multi-STAR-RIS overloaded NOMA ($M_t=2<U=4$), uniting zero-initialized heuristic residuals, time-splitting (TS) pilots, 2-Wasserstein detection, and $1.72$~MB actor multi-anchor EWC. At $N=64$ (10 seeds), C99 inference achieves $0.201$~ms end-to-end (E2E) latency (GaAs switches), $48.4\times$--$154.5\times$ faster than alternating optimization (AO). It reaches $82.7\%$--$91.9\%$ of 400-slot AO, $1.366$~Gbps 6-phase retention (beating standard MAPPO $1.288$, $p_{t,\mathrm{Holm}}=2.2\times 10^{-3}$; heuristic $1.343$, $p_{t,\mathrm{Holm}}=0.0431$), and $+7.3\%$--$+76.1\%$ net gain over $180^\circ$ RIS.
+	\end{abstract}
+	
+	\begin{IEEEkeywords}
+		6G, STAR-RIS, NOMA, continual MAPPO, EWC.
+	\end{IEEEkeywords}
+	
+	\section{Introduction}
+	\IEEEPARstart{I}{ndoor} $28$~GHz links suffer $37$--$49$~dB concrete loss and $30$~dB self-blocking~\cite{3gpp38901,itur2040}. Wall-mounted STAR-RISs give $360^\circ$ energy-splitting (ES) coverage~\cite{mu2022simultaneously} under coupled phases $|\vartheta_{k,n}^{T}-\vartheta_{k,n}^{R}|=\pi/2$~\cite{liu2022coupled}, suiting overloaded NOMA ($M_t<U$)~\cite{zuo2023joint} and mode-switched pilots~\cite{wu2022channel}.
+	
+	Prior works use slow alternating optimization (AO)~\cite{mu2022simultaneously,zuo2023joint} or stationary RL: Park \emph{et al.}~\cite{park2025design} imitate convex solvers statically; Wu and Ismail~\cite{wu2024generalized} handle drift~\cite{lu2019learning} via tile exclusion, not coupled MARL. Mobility and shutters cause MAPPO~\cite{yu2022surprising,schulman2017proximal} to forget rooms, while scratch RL wastes exploration rediscovering co-phasing. EWC~\cite{kirkpatrick2017overcoming} curbs forgetting, yet unnormalized EWC double-counts priors~\cite{huszar2018note}, online EWC~\cite{schwarz2018progress} needs decay tuning, CLEAR~\cite{rolnick2019experience} inflates memory, and localization misses shutters.
+	
+	We contribute: (i) a $28$~GHz model unifying 3GPP~\cite{3gpp38901}, ITU-R P.2040-4~\cite{itur2040}, Tang loss~\cite{tang2021wireless}, TS pilots~\cite{wu2022channel}, Bessel aging~\cite{truong2013effects}, and $1\times$ walks; (ii) localization-free (blind) Residual Continual MAPPO ($0.201$~ms C99, $1.72$~MB) with 2-Wasserstein detection~\cite{dowson1982frechet}, QoS-projected RZF~\cite{bjornson2014optimal}, and actor multi-anchor EWC; (iii) 10-seed 6-phase benchmarks across 13 baselines, Single-Agent PPO+EWC, QoS $M_t=4$ SDMA, online SRS+Bessel, and hardware/wall grids.
+	
+	\section{System Model and Problem Formulation}
+	\subsection{3D Geometry, Propagation, and Coupled STAR-RIS}
+	\begin{figure}[!t]
+		\centering
+		\includegraphics[width=0.68\columnwidth]{figures/fig1_system_model.pdf}
+		\caption{$20\times 20\times 3.5$~m office ($z=3.5/2.2/1.2$~m): walls, D1--D2, $\mathcal{T}_A$--$\mathcal{T}_D$.}
+		\label{fig:system}
+	\end{figure}
+	In Fig.~\ref{fig:system} (Table~\ref{tab:params}), BS $\mathbf{p}_{\mathrm{BS}}=[3,10,3.5]^{\top}$~m in an $8$~cm corridor ($x\le 5.2$, $y\in [8.5,11.5]$~m) uses an $M_t=2$ $\lambda_c/2$ $y$-ULA ($+x$ boresight, 3GPP Table~7.3-1 $A_E$, $8$~dBi; $44$~dBm EIRP)~\cite{3gpp38901}. Flush STAR-RISs at $[10,6/14,2.2]^{\top}$~m in $x=10$ ($10$~cm, $\mathbf{n}_k=[1,0,0]^{\top}$, $8\times 8$ UPA, $d_F=0.69$~m; $1.71<d_{\min}=1.8$~m at $N=128$) have foyer LoS ($d_{1,k}=8.17$~m, $\theta_{i,k}=31.0^\circ$, $|\mathbf{a}_{\mathrm{BS}}^{\mathsf{H}}(\theta_1)\mathbf{a}_{\mathrm{BS}}(\theta_2)|/M_t=0.032$), serving $U=4$ single-element patch UEs ($3$~dBi) at $\mathbf{p}_u=[x_u,y_u,1.2]^{\top}$~m in $\mathcal{U}_1=\{1,2\}$ (R1/R2), $\mathcal{U}_2=\{3,4\}$ (R3/R4; $x_u\in[3.4,7.6]/[12.4,18.2]$, $y_u\in[1.5,6.5]/[13.5,18.5]$~m; cross-wing links cross $y=10$).
+	
+	Direct loss is $\mathrm{PL}_{d,u} = 32.45 + 20\log_{10}(f_c d_{d,u}) + L_{d,u} - G_u$, with $G_u = G_{\mathrm{BS},\max} - A_E(\theta_u,\phi_u) + G_{\mathrm{UE}}$ and $L_{d,u} \triangleq \sum L_w(\theta_{\mathrm{inc}}) + L_{\mathrm{sh},u}^d + X_{\mathrm{SF}}$ using ITU-R P.2040-4 walls~\cite{itur2040} (concrete $\varepsilon_r'=5.24$, $\sigma_c=0.626$~S/m; plasterboard $\approx 13$~dB) and Gudmundson $X_{\mathrm{SF}}$ ($e^{-\Delta d/10}$). Per~\cite[Eq.~(20)]{tang2021wireless}, linear gains place $G_{\mathrm{cell}}\cos\theta_{d,k,u}$ ($G_{\mathrm{cell}}=4$) in $\zeta_{r,k,u}$ (LoS exact; NLoS $\ge 0.25$):
+	{\small\begin{equation}
+			\zeta_{G,k} = \tfrac{g_{\mathrm{BS},k}d_xd_y\cos\theta_{i,k}}{4\pi d_{1,k}^2},\;\;
+			\zeta_{r,k,u} = \tfrac{g_{\mathrm{UE}}G_{\mathrm{cell}}\lambda_c^2\cos\theta_{d,k,u}}{16\pi^2 d_{2,k,u}^2}10^{-L_{\mathrm{tot}}/10},
+			\label{eq:tang}
+	\end{equation}}
+	$L_{\mathrm{tot}} = \sum L_w + X_{\mathrm{SF},k,u} + L_{\mathrm{ins}} + L_{\mathrm{sh},u}^r$ ($L_{\mathrm{ins}}=0$~dB; $3$~dB ablated). Rician links pair static $\mathbf{G}_k$ ($f_D=0$) with $\mathbf{h}_{d,u},\mathbf{h}_{r,k,u}$ ($[\mathbf{R}]_{i,j}=0.85^{|i-j|}$, $e^{-j2\pi d(t)/\lambda_c}$); 3GPP Cl.~7.6.4.1 blocking ($30$~dB) hits LoS via heading $\varpi_u(t)$ (full-link ablated).
+	
+	Walks use $56$-symbol slots ($120$~kHz SCS, $T_{\mathrm{sym}}=8.92\,\mu$s, $T_{\mathrm{CP}}=0.59\,\mu$s), $50$-slot bursts, $0.05$~s strides ($1.2$~m/s, $f_D=112$~Hz; $4.8$~m D1/D2 $=4$~s/$80$ ep.), Clarke $J_0(2\pi f_D\tau\Delta t)$ aging~\cite{truong2013effects}, and LoS drift ($\tau\le T_{\mathrm{blk}}$). Regimes: $\mathcal{T}_A$ (R1/R3), $\mathcal{T}_B$ (R2/R4), $\mathcal{T}_C$ (R1/R2, R3/R4), shutter $\mathcal{T}_D$ (R1/R3, $0$ $\chi$-flip, $L_{\mathrm{sh}}^{r/d}=[10,4,10,4]/[22,12,22,12]$~dB). Coupled ES STAR-RIS~\cite{liu2022coupled} sets $\phi_{k,n}^{x} = \sqrt{\beta_{k,n}^{x}}e^{j\vartheta_{k,n}^{x}}$ ($\beta_{k,n}^{T} + \beta_{k,n}^{R} = 1$, $|\vartheta_{k,n}^{T} - \vartheta_{k,n}^{R}| = \pi/2$), giving $\mathbf{h}_{u,\mathrm{eff}}^{\mathsf{H}} = \mathbf{h}_{d,u}^{\mathsf{H}} + \sum_k(\chi_{k,u}^T\bm{\phi}_k^T + \chi_{k,u}^R\bm{\phi}_k^R)^{\top}\mathbf{H}_{c,k,u}$, with $\chi_{k,u}^{T} = \mathbb{I}\{(\mathbf{p}_u - \mathbf{p}_{\mathrm{RIS},k})^{\top}\mathbf{n}_k \ge 0\}$, $\chi_{k,u}^{R} = 1 - \chi_{k,u}^{T}$, and $\mathbf{H}_{c,k,u} = \mathrm{diag}(\mathbf{h}_{r,k,u}^{\mathsf{H}})\mathbf{G}_k$.
+	
+	\subsection{Mode-Switched TS Pilots, Overloaded NOMA, and Problem}
+	\begin{figure}[!t]
+		\centering
+		\includegraphics[width=0.70\columnwidth]{figures/fig2_continual_resilience.pdf}
+		\caption{6-phase trajectories ($10$ seeds, $\pm 1\;\mathrm{SD}$, $N=64$); inset: Ph.-5 $\mathcal{T}_A$.}
+		\label{fig:resilience}
+	\end{figure}
+	Mode-switched TS-pilot/ES-data~\cite{wu2022channel} uses comb-4 UL SRS ($23$~dBm, $B_{\mathrm{SRS}}=10$~MHz, $\mathrm{NF}_{\mathrm{BS}}=5$~dB) and $N_g=4$ subarrays/face ($4\times 4/4\times 2/4\times 8$ for $N=64/32/128$): $1$ matched-load RIS-off symbol~\cite{wu2022channel,tang2021wireless} isolates MMSE $\hat{\mathbf{h}}_{d,u}$ (with static scattering), while $8$ pure-R ($\beta^R=1$) and $8$ pure-T ($\beta^T=1$) DFT symbols estimate $\hat{\mathbf{H}}_{c,k,u}^{R/T}$ without $3$~dB split loss ($\tau_p=17$, $\eta_p=7.59\%$). GaAs switches ($<0.5\,\mu$s) fit in $T_{\mathrm{CP}}$; $5\,\mu$s PIN diodes add $1$ guard symbol/switch ($14.73\%$), matching $N_g=8$ $33$-symbol Fig.~\ref{fig:power}(b) and conventional $180^\circ$ RIS (collocated $N/2$-reflecting $+$ $N/2$-transmitting). Flat $B=200$~MHz ($16$-subband OFDM, $\tau_{\mathrm{rms}}=30$~ns) yields $\hat{\mathbf{h}}_u \triangleq \hat{\mathbf{h}}_{d,u} + \sum_k((\bm{\phi}_k^R)^{\top}\hat{\mathbf{H}}_{c,k,u}^R + (\bm{\phi}_k^T)^{\top}\hat{\mathbf{H}}_{c,k,u}^T)^{\mathsf{H}}$.
+	
+	Cluster $g\in\{1,2\}$ shares $\mathbf{w}_g\in\mathbb{C}^2$ and $\alpha_{g,1}+\alpha_{g,2}=1$ ($\alpha_{g,2}\ge 0.5$). UE $u\in\mathcal{U}_g$ receives $y_{g,u} = \mathbf{h}_{u,\mathrm{eff}}^{\mathsf{H}}\mathbf{w}_g(\sqrt{\alpha_{g,1}}s_{g,1} + \sqrt{\alpha_{g,2}}s_{g,2}) + \mathbf{h}_{u,\mathrm{eff}}^{\mathsf{H}}\mathbf{w}_{\bar{g}}x_{\bar{g}} + n_u$ ($\mathrm{NF}_{\mathrm{UE}}=7$~dB; $\sigma_n^2 = -174 + 10\log_{10}B + \mathrm{NF}_{\mathrm{UE}} = -84.0$~dBm $= B\cdot 10^{(-174+\mathrm{NF}_{\mathrm{UE}})/10-3}$~W), ordered $(u_s,u_w)$ by $\|\hat{\mathbf{h}}_u\|_2$; $u_s$ sequentially decodes and removes $u_w$'s message via SIC before decoding its own ($\Gamma_{g,w}$ enforces the SIC bottleneck). Under CSIR, $\Gamma_{g,w} = \min_{u\in\mathcal{U}_g}\alpha_{g,2}|\mathbf{h}_{u,\mathrm{eff}}^{\mathsf{H}}\mathbf{w}_g|^2/\allowbreak(\alpha_{g,1}|\mathbf{h}_{u,\mathrm{eff}}^{\mathsf{H}}\mathbf{w}_g|^2 + I_{u,\bar{g}} + \sigma_n^2)$, $\Gamma_{g,s} = \alpha_{g,1}|\mathbf{h}_{u_s,\mathrm{eff}}^{\mathsf{H}}\mathbf{w}_g|^2/\allowbreak(\xi_{\mathrm{SIC}}\alpha_{g,2}|\mathbf{h}_{u_s,\mathrm{eff}}^{\mathsf{H}}\mathbf{w}_g|^2 + I_{u_s,\bar{g}} + \sigma_n^2)$, $I_{u,\bar{g}} = |\mathbf{h}_{u,\mathrm{eff}}^{\mathsf{H}}\mathbf{w}_{\bar{g}}|^2$, $\xi_{\mathrm{SIC}} = 0.25\,\sigma_{\mathrm{eff}}^2$~\cite{sena2020massive}, $\sigma_{\mathrm{eff}}^2 = 1 - (1-\bar{\sigma}_e^2)(1-\sigma_{\mathrm{age}}^2)$, $\bar{r}_{g,j} = \log_2(1+\Gamma_{g,j})$, and $r_{\min}=0.5$~bps/Hz ($\Gamma_{\min}=-3.83$~dB):
+	{\small\begin{equation}
+			\begin{aligned}
+				\max_{\mathbf{w}_g,\alpha_{g,j},\bm{\phi}_k^x}\,& (1-\eta_p)B\textstyle\sum_{g,j}\bar{r}_{g,j}\;\;\text{s.t.}\;\textstyle\sum_g\|\mathbf{w}_g\|_2^2 \le P_{\max},\;\bar{r}_{g,j} \ge r_{\min},\\[-1pt]
+				& 1-\alpha_{g,1} = \alpha_{g,2} \ge 0.5,\;\beta_{k,n}^{T}+\beta_{k,n}^{R}=1,\;|\vartheta_{k,n}^{T}-\vartheta_{k,n}^{R}|=\pi/2.
+			\end{aligned}
+			\label{eq:opt}
+	\end{equation}}
+	
+	\begin{figure*}[!t]
+		\centering
+		\includegraphics[width=0.69\textwidth]{figures/fig3_power_scaling.pdf}
+		\caption{10-seed $\mathcal{T}_B$ scaling ($\pm 1\;\mathrm{SD}$): (a) gross rate + 400-slot AO bounds; (b) net rate under 17-/33-pilot UL SRS + Bessel aging.}
+		\label{fig:power}
+	\end{figure*}
+	
+	\section{Localization-Free Residual Continual MAPPO}
+	\subsection{Residual Physics-Informed Policy and Primal-Dual QoS}
+	We solve~\eqref{eq:opt} via primal-dual soft-QoS RL, $r_t = \sum_u\bar{r}_u - \sum_u\kappa_u[r_{\min}-\bar{r}_u]_+$ ($\gamma_d=0.10$), full-batch PPO+GAE~\cite{yu2022surprising,schulman2017proximal}, and 3 BS-hosted actors (BS~$0$, RIS~$1,2$; critic $s\in\mathbb{R}^{116}$, LN, Tanh). Per episode, $\kappa_u \leftarrow \mathrm{clip}((1-\rho)\kappa_u + \rho\kappa_0 + \eta_\kappa(\bar{v}_u-\epsilon_{\mathrm{QoS}}), \kappa_{\min}, \kappa_{\max})$ ($\rho=0.08$, $\kappa_0=8$, reset on drift; Table~\ref{tab:params}). Blind $o_k\in\mathbb{R}^{32}$ stacks $(\hat{\mathbf{q}}_{k,u}^{R/T},\hat{\mathbf{h}}_{d,u})$ log-SNRs, $\tilde{w}_{k,u}^x$, Grams; $o_0\in\mathbb{R}^{52}$ stacks Re/Im $\hat{\mathbf{h}}_u,\hat{\mathbf{h}}_{d,u}$, Grams, log-SNRs. Actors output zero-initialized residuals $\mathbf{a}_t = \mathbf{a}_{\mathrm{heur}}(o_t) + B_{\mathrm{res}}\tanh(\tilde{\mathbf{a}}_t/B_{\mathrm{res}})$ (gain $0.01$, log-std $-1.1$; blind $\mathbf{a}_{\mathrm{heur}}$ sets SRS-proportional $\beta_k^T$, equal co-phasing, nulling logit $-3.5$, balanced RZF, midpoint $\alpha_{g,2}$), starting on the heuristic manifold for EWC-protected refinements.
+	
+	RIS actor $k\in\{1,2\}$ outputs $7$ $N$-invariant scalars: $\beta_k^T = \mathrm{sigm}(a_k^\beta)$ and $(\eta_k^x,\delta_k^x,\nu_k^x) \in (0,1)\times(-\pi,\pi)\times(0,1)$ ($x\in\{R,T\}$). From the blind top right-singular vector $\mathbf{u}_k$ of $\sum_u(\hat{\mathbf{H}}_{c,k,u}^R + \hat{\mathbf{H}}_{c,k,u}^T)$, we form $\hat{\mathbf{q}}_{k,u}^x = \hat{\mathbf{H}}_{c,k,u}^x\mathbf{u}_k$, $\tilde{w}_{k,u}^x = \|\hat{\mathbf{q}}_{k,u}^x\|_2/\allowbreak(\|\hat{\mathbf{q}}_{k,u}^R\|_2 + \|\hat{\mathbf{q}}_{k,u}^T\|_2)$, $\mathbf{v}_{k,u}^x = \mathrm{unit}_2((\hat{\mathbf{q}}_{k,u}^x)^* e^{j\angle(\hat{\mathbf{h}}_{d,u}^{\mathsf{H}}\mathbf{u}_k)})$, and $\mathbf{b}_{k,u}^x \triangleq \tilde{w}_{k,u}^x\mathbf{v}_{k,u}^x$. With $\mathbf{z}_k^x = \eta_k^x\mathbf{b}_{k,2k-1}^x + (1-\eta_k^x)e^{j\delta_k^x}\mathbf{b}_{k,2k}^x$ and $\mathbf{v}_{\mathrm{int},k}^x = \mathrm{unit}_2(\sum_{u'\notin\mathcal{U}_k}\mathbf{b}_{k,u'}^x)$, $\tilde{\mathbf{e}}_k^x = \mathrm{unit}(\mathbf{z}_k^x - \nu_k^x\mathrm{proj}_{\mathbf{v}_{\mathrm{int},k}^x}(\mathbf{z}_k^x))$ ($\mathrm{proj}_{\mathbf{v}}(\mathbf{z})\triangleq\langle\mathbf{v},\mathbf{z}\rangle\mathbf{v}$) blends co-phasing and nulling. The dominant side ($\beta_k^{\mathrm{dom}}\ge 0.5$, $\pm 0.02$ hysteresis) sets $\mathbf{e}_k^{\mathrm{dom}}=\tilde{\mathbf{e}}_k^{\mathrm{dom}}$; the secondary side sets $e_{k,n}^{\mathrm{sec}} = j\,\mathrm{sgn}(\mathrm{Re}\{\tilde{e}_{k,n}^{\mathrm{sec}}(j e_{k,n}^{\mathrm{dom}})^*\})e_{k,n}^{\mathrm{dom}}$ ($\mathrm{sgn}(0)=+1$).
+	
+	Per~\cite{bjornson2014optimal}, BS~$0$ outputs $11$ scalars---$\mu_{g,u'}\in[e^{-4},e^4]$, $\omega_g\in(0.05,0.98)$, $\varphi_g\in(-\pi,\pi)$, $p_1/P_{\max}\in(0.15,0.85)$, and $\alpha_{g,2}^{\mathrm{raw}}\in(0.50,0.98)$---for $2\times 2$ RZF $\mathbf{w}_g = \sqrt{p_g}\mathbf{A}_g^{-1}\mathbf{d}_g/\|\mathbf{A}_g^{-1}\mathbf{d}_g\|_2$:
+	\begin{equation}
+		\mathbf{A}_g = \mathbf{I}_2 + \tfrac{P_{\max}}{\sigma_n^2}\!\textstyle\sum_{u'\notin\mathcal{U}_g}\!\mu_{g,u'}\hat{\mathbf{h}}_{u'}\hat{\mathbf{h}}_{u'}^{\mathsf{H}},
+		\label{eq:rzf}
+	\end{equation}
+	where $\mathbf{d}_g = \omega_g\bar{\mathbf{h}}_{g,s} + (1-\omega_g)e^{j\varphi_g}\tilde{\mathbf{h}}_{g,w}$, $\bar{\mathbf{h}}_{g,u} = \hat{\mathbf{h}}_u/\|\hat{\mathbf{h}}_u\|_2$, and $\tilde{\mathbf{h}}_{g,w} = (\bar{\mathbf{h}}_{g,s}^{\mathsf{H}}\bar{\mathbf{h}}_{g,w})^*\bar{\mathbf{h}}_{g,w}/|\bar{\mathbf{h}}_{g,s}^{\mathsf{H}}\bar{\mathbf{h}}_{g,w}|$. QoS projection clips $\alpha_{g,2}^{\mathrm{raw}}$ onto $[\alpha_{\min,g},\alpha_{\max,g}]$ if feasible, with $\alpha_{\min,g} = \tfrac{\Gamma_{\min}}{1+\Gamma_{\min}}\max_{u\in\mathcal{U}_g}(1 + (\hat{I}_{u,\bar{g}}+\sigma_n^2)/\hat{G}_{u,g})$, $\alpha_{\max,g} = (\hat{G}_{u_s,g} - \Gamma_{\min}(\hat{I}_{u_s,\bar{g}}+\sigma_n^2))/\allowbreak((1+\Gamma_{\min}\xi_{\mathrm{SIC}})\hat{G}_{u_s,g})$, and $\hat{G}_{u,g} = |\hat{\mathbf{h}}_u^{\mathsf{H}}\mathbf{w}_g|^2$; $4+1$-bit control takes $820$~bits ($8.2\,\mu$s at $100$~Mbps).
+	
+	\subsection{2-Wasserstein Detector, Multi-Anchor EWC, and Latency}
+	Without $\chi$ or positions, UE $u$ forms $\mathbf{f}_{t,u} = [\log_{10}(\|\hat{\mathbf{H}}_{c,k(u),u}^R\|_F^2/\sigma_n^2 + c_0),\,\allowbreak\log_{10}(\|\hat{\mathbf{H}}_{c,k(u),u}^T\|_F^2/\sigma_n^2 + c_0)]^{\top}$ ($k(u)=\lceil u/2\rceil$, Table~\ref{tab:params}). Across adjacent $W$-slot windows, $\bm{\Sigma}_u \triangleq \mathbf{S}_{t,u}+\delta\mathbf{I}_2$ and $\bm{\Sigma}_u^- \triangleq \mathbf{S}_{t-W,u}+\delta\mathbf{I}_2$ give closed-form $\mathcal{W}_2^{\mathrm{blk}}(t) = (\sum_u\mathcal{W}_{2,u}^2)^{1/2}$~\cite{dowson1982frechet}:
+	{\small\begin{equation}
+			\mathcal{W}_{2,u}^2 = \|\Delta\bm{\mu}_u\|^2 + \mathrm{Tr}(\bm{\Sigma}_u+\bm{\Sigma}_u^-) - 2(\mathrm{Tr}\mathbf{M}_u + 2\sqrt{\det\mathbf{M}_u})^{1/2},
+			\label{eq:w2}
+	\end{equation}}
+	with $\Delta\bm{\mu}_u = \bm{\mu}_{t,u}-\bm{\mu}_{t-W,u}$ and $\mathbf{M}_u = \bm{\Sigma}_u\bm{\Sigma}_u^-$. Drift fires after $3$ slots $>\tau_{\mathrm{th}}$ ($1.05\times$ max cal.\ P99.9 over $1.2/3.0$~m/s), $2W$ lockout, $E_{\mathrm{warm}}=15$; pre-push/1-ep.\ snapshots prevent leak.
+	
+	Avoiding unnormalized EWC double-counting~\cite{huszar2018note} and online-EWC decay tuning~\cite{schwarz2018progress}, we use bounded multi-anchor EWC ($R\le 6$, FIFO eviction) with mean-normalized actor Fisher $\tilde{\mathbf{F}}_i^{(r)}$ over $P_i$ weights:
+	\begin{equation}
+		\mathcal{L}_i = \mathcal{L}_i^{\mathrm{PPO}} + \frac{\lambda_{\mathrm{EWC}}}{2R\,P_i}\sum_{r=1}^{R}\!\big\|\sqrt{\tilde{\mathbf{F}}_i^{(r)}}\odot(\bm{\theta}_i-\bm{\theta}_i^{(r)*})\big\|_2^2,
+		\label{eq:ewc_loss}
+	\end{equation}
+	setting $\lambda_\psi=0$ to halve memory at equal retention ($1.341$ vs.\ $1.336$~Gbps, seeds $1001$--$1003$; Alg.~\ref{alg:cmappo}, Table~\ref{tab:params}).
+	
+	Inference costs $\mathcal{O}(KUNM_t+H^2)$ ($54{,}643$ weights: $34.1$~KB BS, $28.0$~KB/RIS). On 1-thread Xeon $2.30$~GHz, C99 (parity $6.0\times 10^{-8}$) takes $0.182$~ms compute (P99 $0.516$: $0.077$~ms NN [P99 $0.248$; PyTorch $0.409$] $+0.105$~ms features/heuristic/RZF/co-phasing) $+0.010$~ms LMMSE ($0.039/4$) $+0.008$~ms Ethernet $+0.0005$~ms GaAs switch $=0.201$~ms mean E2E ($<\Delta t=0.50$~ms; $48.4\times/154.5\times$ vs.\ 1-/5-start C/BLAS AO $9.70/30.98$~ms; PyTorch $515$~ms). UL SRS ($17$ sym., $0.152$~ms/$T_{\mathrm{blk}}=0.038$~ms/slot) enters $(1-\eta_p)$, not CPU delay. P99 $0.535$~ms gives $1.3\%$ misses ($0.12\%$ loss); async $\mathcal{W}_2^{\mathrm{blk}}$ ($0.161$~ms), Fisher ($6.3/37.8$~ms), PPO ($416$~ms/ep.) use $1.72$~MB vs.\ $3.52/5.16$~MB (actor--critic/CLEAR).
+	
+	\begin{algorithm}[!t]
+		\caption{Localization-Free Residual Continual MAPPO}
+		\label{alg:cmappo}
+		\begin{algorithmic}[1]
+			\scriptsize
+			\STATE Init $\{\bm{\theta}_i\}$ (gain $0.01$), $\bm{\psi}$, $\kappa_u\leftarrow\kappa_0$, $\mathcal{Q}_W,\mathcal{D}_{\mathrm{prev}},\mathcal{A}\leftarrow\emptyset$.
+			\FOR{episode $e = 1, 2, \ldots$}
+			\STATE Run $T_{\mathrm{ep}}=50$ slots~\eqref{eq:rzf}; $\mathrm{drift}\leftarrow\mathrm{False}$; update $\mathcal{Q}_W\to\mathcal{D}_{\mathrm{prev}}$.
+			\STATE If $\mathcal{W}_2^{\mathrm{blk}}>\tau_{\mathrm{th}}$ ($3$ slots, $e>E_{\mathrm{warm}}$, $|\mathcal{D}_{\mathrm{prev}}|\ge M_{\min}$): $\mathrm{drift}\leftarrow\mathrm{True}$; $\kappa_u\leftarrow\kappa_0$; async Fisher on $\bm{\theta}^{\mathrm{snap}}$; FIFO-add $\mathcal{A}$ ($R\le 6$); flush $\mathcal{Q}_W,\mathcal{D}_{\mathrm{prev}}$.
+			\STATE Update $\kappa_u$; if not $\mathrm{drift}$, $\bm{\theta}^{\mathrm{snap}}\leftarrow\bm{\theta}$; async PPO (6 epochs) via~\eqref{eq:ewc_loss}.
+			\ENDFOR
+		\end{algorithmic}
+	\end{algorithm}
+	
+	\begin{table}[!t]
+		\centering
+		\caption{Simulation, Channel, and Continual MAPPO Parameters}
+		\label{tab:params}
+		\scriptsize
+		\setlength{\tabcolsep}{1.5pt}
+		\renewcommand{\arraystretch}{0.66}
+		\resizebox{\columnwidth}{!}{%
+			\begin{tabular}{@{}ll|ll@{}}
+				\toprule
+				\textbf{Param.} & \textbf{Value} & \textbf{Param.} & \textbf{Value} \\
+				\midrule
+				$f_c,B,B_{\mathrm{SRS}}$ & $28$\,GHz, $200/10$\,MHz & $T_{\mathrm{ep}},E_{\mathrm{ph}},\gamma_d$ & $50,80,0.10$ \\
+				$P_{\max/\mathrm{UE}},\sigma_n^2$ & $33/23,-84$\,dBm & Actor/Crit. & $2\times 64/128$ (Tanh) \\
+				$M_t,K,U,N$ & $2,2,4,64$ (Coupled) & $\mathrm{lr}_{a/c},\epsilon,B_{\mathrm{res}}$ & $3/5\times 10^{-3},0.2,6$ \\
+				Concrete & $10/8$\,cm ($47/38$\,dB) & $\epsilon_{\mathrm{QoS}},\eta_\kappa,\kappa_{\min/\max}$ & $0.015,10,4/26$ \\
+				$L_{\mathrm{sb}},\sigma_{\mathrm{SF}}$ & $30,3.0$\,dB ($\kappa=10,6$) & $W,\delta,c_0,\tau_{\mathrm{th}}$ & $40,10^{-3},10^{-4},0.813$ \\
+				$v,\Delta t,T_{\mathrm{blk}},N_g$ & $1.2,0.5$\,ms,$4,4/8$ & $\lambda_{\mathrm{EWC}},\lambda_\psi,R,M_{\min},M_F$ & $1.5\mathrm{k},0,6,64,500$ \\
+				\bottomrule
+		\end{tabular}}
+	\end{table}
+	
+	\section{Numerical Results and Discussion}
+	\subsection{Localization-Free Drift Detection and Crossing Sweep}
+	\begin{figure*}[!t]
+		\centering
+		\includegraphics[width=0.69\textwidth]{figures/fig4_cdf_tradeoff.pdf}
+		\caption{10-seed: (a) Phase-5 bottleneck SINR CDF in $\mathcal{T}_A$ ($\Gamma_{\min}$ QoS/SIC vs.\ $10$~dB ref.); (b) $\mathcal{T}_A$ ZS and $\mathcal{T}_B$ vs.\ $\lambda_{\mathrm{EWC}}$ ($\lambda_\psi=0$, $\pm 1\;\mathrm{SD}$).}
+		\label{fig:cdf_tradeoff}
+	\end{figure*}
+	Results average 10 seeds (42--51; $400$ slots/regime; tuned on $1001$--$1003$). On held-out sweeps ($N_{\mathrm{cal}}=16{,}672$, $30$/drift; null M/P99/P99.9 $=0.20/0.62/0.717$, stress $0.774$, $\tau_{\mathrm{th}}=0.813$), $\mathcal{W}_2^{\mathrm{blk}}$ hits $1.0000$ AUROC, $0.00$ FA/ph., $0\%$ miss (95\% CI $[0,11.6]\%$) on $1$-UE/$\mathcal{T}_C$/$\mathcal{T}_B$/zero-$\chi$ $\mathcal{T}_D$ ($17.0/16.7/13.2/19.4$ slots; identical under $23$~dBm 17-pilot SRS+Bessel). Diag.\ $\mathcal{W}_2$ matches; mean-shift ($17.5$--$25.8$) and CUSUM ($14.6$--$22.5$) lag; Jeffreys misses $3.3\%$ ($\mathcal{T}_D$); $\chi$-Trigger misses $100\%$ of $\mathcal{T}_D$ (AUROC $0.7500$). Table~\ref{tab:drift} ($\mathrm{BWT}=R_{\mathrm{ZS}}-R_{\mathrm{pre}}$, $\mathrm{FM}=\mathbb{E}[(R_{\mathrm{pre}}-R_{\mathrm{ZS}})/R_{\mathrm{pre}}]$) cuts $\mathbf{F}$-Shift $20\times$--$22\times$ and FM $\le 3.1\%$ ($\mathcal{W}_2^{\mathrm{blk}}$ vs.\ FM $r=0.319$, $p=0.024$; vs.\ $\sqrt{\mathbf{F}\text{-shift}}$ pooled $r=0.127$).
+	
+	\begin{table}[!t]
+		\centering
+		\caption{Crossing Sweep (10 Seeds, $N=64$ Coupled, $33$~\textnormal{dBm})}
+		\label{tab:drift}
+		\scriptsize
+		\setlength{\tabcolsep}{1.0pt}
+		\renewcommand{\arraystretch}{0.64}
+		\begin{tabular}{@{}lcccccc@{}}
+			\toprule
+			\textbf{Crossing} & $\mathcal{W}_2^{\mathrm{blk}}$ M/P99 & \textbf{Trig.} & $\mathbf{F}$-Shift (Std/Pr) & \textbf{Std.\ FM} & \textbf{Pr.\ BWT} & \textbf{Pr.\ FM} \\
+			\midrule
+			0 (Intra $\mathcal{T}_A$) & $0.28 / 0.45$ & $0\%$ & $36.5 / 36.5$ & $-0.6\%$ & $+0.007$ & $-0.6\%$ \\
+			1 UE ($x=10$) & $4.51 / 5.29$ & $100\%$ & $39.4 / 1.99$ & $4.5\%$ & $-0.053$ & $3.1\%$ \\
+			2 ($\mathcal{T}_A\to\mathcal{T}_C$) & $6.37 / 6.79$ & $100\%$ & $38.0 / 1.86$ & $4.2\%$ & $-0.009$ & $0.6\%$ \\
+			3 UEs ($x=10$) & $7.70 / 8.21$ & $100\%$ & $39.8 / 1.88$ & $5.0\%$ & $-0.003$ & $0.2\%$ \\
+			4 ($\mathcal{T}_A\to\mathcal{T}_B$) & $8.93 / 9.72$ & $100\%$ & $38.3 / 1.76$ & $3.7\%$ & $-0.003$ & $0.2\%$ \\
+			\bottomrule
+		\end{tabular}
+	\end{table}
+	
+	\begin{table}[!t]
+		\centering
+		\caption{6-Phase Benchmark (10 Seeds, $N=64, 33$~\textnormal{dBm}; Pre $=1.613$~\textnormal{Gbps})}
+		\label{tab:baselines}
+		\scriptsize
+		\setlength{\tabcolsep}{1.3pt}
+		\renewcommand{\arraystretch}{0.65}
+		\resizebox{\columnwidth}{!}{%
+			\begin{tabular}{@{}lcccccccc@{}}
+				\toprule
+				\textbf{Method} & $\mathcal{T}_D$ Pr/Po & $\mathcal{T}_B$ & $\mathcal{T}_C$ & \textbf{All-ZS} & $\mathcal{T}_A$\textbf{ZS} & \textbf{Fin.} & \textbf{Rec} & \textbf{Out$_{A/C/4}$} \\
+				\midrule
+				Specialist (180) & --- / $.968$ & $1.561$ & $1.570$ & $1.401\!\pm\!.053$ & $1.664$ & $1.664$ & --- & $5.2/42.8/18.9$ \\
+				Joint (280)$^\dagger$ & $.954$ / --- & $1.535$ & $1.584$ & $1.394\!\pm\!.053$ & $1.645$ & $1.645$ & --- & $7.6/43.4/21.3$ \\
+				Blind Heur.\ (0) & $.901$ / --- & $1.468$ & $1.542$ & $1.343\!\pm\!.043$ & $1.586$ & $1.586$ & --- & $3.3/41.2/18.6$ \\
+				\midrule
+				Oracle-EWC & $.933/.966$ & $1.484$ & $1.509$ & $1.353\!\pm\!.059$ & $1.599$ & $1.602$ & $0.0$ & $7.6/44.3/21.8$ \\
+				\textbf{Cont.\ MAPPO} & $\mathbf{.933/.958}$ & $\mathbf{1.510}$ & $\mathbf{1.535}$ & $\mathbf{1.366\!\pm\!.043}$ & $\mathbf{1.613}$ & $\mathbf{1.622}$ & $\mathbf{0.0}$ & $\mathbf{10.2/45.7/23.0}$ \\
+				Critic EWC & $.933/.962$ & $1.492$ & $1.528$ & $1.363\!\pm\!.051$ & $1.607$ & $1.623$ & $0.0$ & $9.6/45.8/22.4$ \\
+				Online EWC~\cite{schwarz2018progress} & $.933/.955$ & $1.480$ & $1.526$ & $1.365\!\pm\!.046$ & $1.615$ & $1.618$ & $0.0$ & $7.4/44.8/22.0$ \\
+				$\chi$-Trigger EWC & $.933/.973$ & $1.501$ & $1.515$ & $1.357\!\pm\!.055$ & $1.590$ & $1.604$ & $8.9$ & $9.8/46.1/24.3$ \\
+				Periodic EWC & $.935/.966$ & $1.494$ & $1.521$ & $1.367\!\pm\!.053$ & $1.614$ & $1.616$ & $0.0$ & $8.3/42.8/21.3$ \\
+				CLEAR~\cite{rolnick2019experience} & $.931/.967$ & $1.495$ & $1.537$ & $1.368\!\pm\!.049$ & $1.618$ & $1.635$ & $0.0$ & $8.6/41.2/21.7$ \\
+				Cont.\ MAS~\cite{aljundi2018memory} & $.933/.966$ & $1.494$ & $1.520$ & $1.360\!\pm\!.053$ & $1.604$ & $1.615$ & $0.6$ & $11.1/46.4/23.5$ \\
+				Continual $L_2$ & $.933/.957$ & $1.529$ & $1.504$ & $1.323\!\pm\!.055$ & $1.547$ & $1.625$ & $3.5$ & $16.1/47.8/30.9$ \\
+				MAPPO+Reset & $.933/.957$ & $1.543$ & $1.484$ & $1.296\!\pm\!.061$ & $1.493$ & $1.575$ & $40.0$ & $24.4/47.8/34.0$ \\
+				Std.\ MAPPO & $.933/.951$ & $1.481$ & $1.470$ & $1.288\!\pm\!.059$ & $1.499$ & $1.594$ & $11.1$ & $9.4/47.9/27.1$ \\
+				\bottomrule
+				\multicolumn{9}{@{}l@{}}{\tiny $^\dagger$Offline no-$\mathcal{T}_D$; $\mathcal{T}_C$/All-ZS: Ep.\,320 $\{\mathcal{T}_A,\mathcal{T}_C,\mathcal{T}_D\}$; Fin.: Ep.\,400 $\mathcal{T}_A$; Rec: $95\%$ Pre; Out$_{A/C/4}$ (\%): Ep.\,400 $\mathcal{T}_A/\mathcal{T}_C$/4-reg.}
+		\end{tabular}}
+	\end{table}
+	
+	\begin{table}[!t]
+		\centering
+		\caption{5-Seed 3-Phase Ablations (\textnormal{Gbps}; $\mathrm{Out}_B$ in \%)}
+		\label{tab:ablations}
+		\scriptsize
+		\setlength{\tabcolsep}{1.6pt}
+		\renewcommand{\arraystretch}{0.76}
+		\resizebox{\columnwidth}{!}{%
+			\begin{tabular}{@{}lcc|lcc@{}}
+				\toprule
+				\textbf{Variant} & $\mathcal{T}_A$\textbf{ZS} & $\mathcal{T}_B$ \textbf{(Out$_B$)} & \textbf{Variant} & $\mathcal{T}_A$\textbf{ZS} & $\mathcal{T}_B$ \textbf{(Out$_B$)} \\
+				\midrule
+				\textbf{Full Proposed} & $\mathbf{1.606}$ & $\mathbf{1.416\,(11.7)}$ & 1-Agent PPO+EWC & $1.578$ & $1.403\,(20.3)$ \\
+				No Residual & $1.533$ & $1.250\,(28.1)$ & Bandit ($\gamma_d=0$) & $1.625$ & $1.427\,(8.7)$ \\
+				Fixed $\kappa$ & $1.631$ & $1.441\,(16.0)$ & $\gamma_d=0.9$ & $1.543$ & $1.331\,(16.9)$ \\
+				Unconst.\ BF & $1.210$ & $1.074\,(35.8)$ & Stag.\ ($99.1\%$) & $1.609$ & $1.429\,(13.7)$ \\
+				Subarray RIS & $1.598$ & $1.417\,(9.1)$ & Hover ($99.8\%$) & $1.620$ & $1.405\,(14.0)$ \\
+				No Nulling & $1.617$ & $1.406\,(11.9)$ & Imm.\ Snapshot & $1.617$ & $1.393\,(11.7)$ \\
+				No FIFO & $1.608$ & $1.413\,(9.7)$ & Shared $\mu$ & $1.622$ & $1.427\,(7.9)$ \\
+				\multicolumn{3}{@{}l|}{Est.\ Rew.\ ($\sigma_e^2=0.05$, $99.7\%$)} & \multicolumn{3}{l@{}}{$\mathcal{T}_A$ZS $=1.627$, $\mathcal{T}_B=1.385\,(28.4\%)$} \\
+				\bottomrule
+		\end{tabular}}
+	\end{table}
+	
+	\subsection{6-Phase Continual Resilience and Ablations}
+	In Fig.~\ref{fig:resilience} and Table~\ref{tab:baselines}, residuals lift RL, yet \emph{without} EWC, forgetting pulls Std.\ MAPPO ($1.288$), Reset, and $L_2$ \emph{below} Blind Heuristic ($1.343$). EWC-protected refinements yield $1.366\pm 0.043$~Gbps All-ZS ($100.1\%$ $\mathcal{T}_A$, FM $-0.1\%$ vs.\ $6.8\%$ Std.). Paired Holm--Bonferroni tests (11 baselines) confirm All-ZS gains over Std.\ MAPPO ($+0.078$, CI $[+0.049,+0.107]$, $d_z=1.90$, $p_{t,\mathrm{Holm}}=2.2\times 10^{-3}$, $p_{W,\mathrm{Holm}}=0.0215$), Reset ($0.0195$), $L_2$ ($0.0442$), and Heuristic ($+0.023$, CI $[+0.009,+0.037]$, $d_z=1.18$, $p_{t,\mathrm{Holm}}=0.0431$, $p_W=0.0098$), plus Heuristic gains on $\mathcal{T}_A$ Fin./ZS ($+0.036$, $p_t=0.019$; $+0.027$), $\mathcal{T}_B$ ($+0.042$, $0.018$), $\mathcal{T}_D$ ($+0.056$, $p_{t,\mathrm{Holm}}=1.4\times 10^{-3}$). In Ph.-5 $\mathcal{T}_A$, Heuristic and Std.\ MAPPO get lower $\mathrm{Out}_A$ than Continual MAPPO ($10.2\%$; $2.1\%$ at $N=128$), likely due to multi-regime EWC sharing; it still cuts 4-regime outage vs.\ Std.\ ($27.1\%$) and lifts $\mathcal{T}_C$ ZS, while all methods show $41$--$48\%$ $\mathrm{Out}_C$ under mixed T/R splitting (Specialist $42.8\%$). Blind Heuristic retains lower outage ($18.6\%$ vs.\ $23.0\%$ over 4 regimes; $41.2\%$ vs.\ $45.7\%$ in $\mathcal{T}_C$, $1.542$ vs.\ $1.535$~Gbps), so learned refinements primarily boost multi-regime sum-rate rather than QoS.
+	
+	Offline Joint (Table~\ref{tab:baselines}) bounds offline access; on unseen $\mathcal{T}_D$, frozen Joint ($0.954$) stalls and Joint FT ($0.977$) forgets $\mathcal{T}_A$--$\mathcal{T}_C$ ($1.588\to 1.524$, $-4.1\%$, $\mathrm{Out}_B$ $6.5\to 20.7\%$), whereas Continual MAPPO blindly detects zero-$\chi$ $\mathcal{T}_D$, adapts ($0.933\to 0.958$), and retains $\mathcal{T}_A$--$\mathcal{T}_C$. Vs.\ tied peers ($p_t\ge 0.34$), it uses $3\times$ less memory than CLEAR, top $\mathcal{T}_B$ plasticity, lowest SD, and boundary-free triggers ($\chi$-Trigger lags $8.9$ ep.). Under online 17-pilot SRS+Bessel, it retains $0.928$ ($99.2\%$) vs.\ $0.888$ Std.\ ($d_z=1.06$, $p_t=8.5\times 10^{-3}$). At $M_t=2$, NOMA ($1.622/1.510/1.529$) beats 4-stream QoS-WMMSE ($0.684/0.642/1.040$, outage $0.6/2.2/33.4\%$), 2-UE SDMA-TDMA ($1.481/1.303/1.280$, $+9.6$--$19.5\%$), and 4-slot OMA ($0.952/0.846/0.843$, $+70.5$--$81.4\%$). At $M_t=4$ (5 seeds), 4-stream QoS ZF/WMMSE ($r_u\ge r_{\min}$) hits $0\%$ outage yet nulling the rank-$2.66$ LoS channel amplifies noise ($0.957/0.839$ vs.\ $1.975/1.890$ NOMA). Table~\ref{tab:ablations} confirms residuals ($+13.3\%$ $\mathcal{T}_B$, $-16.4$~pp $\mathrm{Out}_B$), CTDE over Single-Agent PPO+EWC ($-8.6$~pp $\mathrm{Out}_B$), RZF, and primal-dual $\kappa_u$ ($-4.3$~pp $\mathrm{Out}_B$ vs.\ Fixed $\kappa$, which edges rates). Bandit ($\gamma_d=0$; $1.625/1.427$, $8.7\%$), Shared $\mu$ ($1.622/1.427$, $7.9\%$), and No FIFO ($1.608/1.413$, $9.7\%$) match or slightly edge the full model on 5-seed averages, showing residual init.\ and actor EWC drive most gains while FIFO guards noisy drift delays.
+	
+	\subsection{Power Scaling, UL-SRS Waterfall, Hardware, and Trade-Off}
+	In Fig.~\ref{fig:power}(a), $\mathcal{T}_B$ scales with $P_{\max},N$ ($33$~dBm: STAR-128/64/32 $2.317/1.510/0.889$, $180^\circ$ RIS $0.805$, No-RIS $0.084$), reaching $83.3/85.4/82.7/91.9\%$ of 5-start 400-slot AO ($1.948/1.768/1.849/1.042$ in $\mathcal{T}_A$--$\mathcal{T}_D$). Decomposing $\mathcal{T}_B/\mathcal{T}_C$ AO via uniform-ES ($1.713/1.813$, $-3.1/-1.9\%$) and RZF+nulling ($1.564/1.691$, $-8.7/-6.7\%$) leaves a $-3.4/-9.6\%$ RL gap; coupled loss is negligible in $\mathcal{T}_A$ ($1.622/1.617$) and $-6.4\%$ ($1.529/1.633$) vs.\ $-3.6\%$ AO ($1.849/1.918$) in $\mathcal{T}_C$. In Fig.~\ref{fig:power}(b) (\% gross), $\mathcal{T}_B$ TS 17-pilot steps $1.510\to 0.972$ (SRS, $-35.7\%$)$\to 0.826$ (Bessel, $-9.7\%$)$\to 0.763$ net ($-4.2\%$, $-49.5\%$ total; AR(1) $0.825$, $+8.1\%$), beating TS 33-pilot ($0.714$), 17-/33-pilot $180^\circ$ RIS ($0.462,+65.3\%$/$0.433,+76.1\%$), and No-RIS ($0.060$); $\mathcal{T}_C$ ($0.805$) beats 17-/33-pilot $180^\circ$ RIS ($0.750,+7.3\%$/$0.706,+14.0\%$). Under identical $5\,\mu$s PIN diodes ($14.73\%$ guard), $\mathcal{T}_B/\mathcal{T}_C$ net rates scale to $0.704/0.743$ vs.\ $0.426/0.692$~Gbps ($180^\circ$ RIS), preserving $+7.3\%$--$+65.3\%$ gains.
+	
+	For $\sigma_e^2\in[0,0.20]$, STAR-64 drops $1.622\to 1.168$ ($\mathcal{T}_A$) and $1.510\to 1.100$ ($\mathcal{T}_B$). $4/3/2/1$-bit phases lose $0.4$--$0.5/1.7$--$1.9/6.7$--$7.6/27.9$--$30.8\%$; $3$~dB loss costs $21.7$--$24.4\%$; full-link blocking cuts $\mathcal{T}_A/\mathcal{T}_B$ $17.0/24.1\%$ ($1.347/1.146$); $16$-subband OFDM loses $17.8/14.1\%$. On the $L_{\mathrm{sb}}\times L_{\mathrm{wall}}$ AO grid ($L_{\mathrm{sb}}\in\{0,30\}$~dB), STAR-64 gains $8$--$23\%$ ($10$~dB wall), $35$--$63\%$ (plasterboard: $2.80/1.72$), $9.6\times$--$13.9\times$ (concrete) at $L_{\mathrm{sb}}=0$~dB. Fig.~\ref{fig:cdf_tradeoff}(a) separates QoS/SIC $\Gamma_{\min}=-3.83$~dB ($97.4/99.5\%$ STAR-64/128, $97.5\%$ Std.\ MAPPO vs.\ $88.9\%$ $180^\circ$ RIS, $11.3\%$ No-RIS) from the $10$~dB high-rate reference; Fig.~\ref{fig:cdf_tradeoff}(b) lifts $\mathcal{T}_A$ ZS $1.558/1.499\to 1.596/1.613$ ($\lambda=0\to 1.5\mathrm{k}$).
+	
+	\section{Conclusion}
+	Localization-free Residual Continual MAPPO for coupled multi-STAR-RIS NOMA attains $0.201$~ms C99 E2E latency (GaAs; $48.4\times$--$154.5\times$ vs.\ AO) in $1.72$~MB, $82.7\%$--$91.9\%$ of 400-slot AO ($3.4\%$--$9.6\%$ below RZF+nulling), $+6.1\%$/$+1.7\%$ retention over standard MAPPO/heuristic ($100.1\%$ $\mathcal{T}_A$), and $+7.3\%$--$+76.1\%$ net gain over $180^\circ$ RIS. Future work targets dynamic association, wideband design, and over-the-air tests.
+	
+	\begin{thebibliography}{21}
+		\footnotesize
+		
+		\bibitem{3gpp38901}
+		\emph{Study on Channel Model for Frequencies From 0.5 to 100 GHz}, 3GPP TR 38.901 V17.0.0, Mar. 2022.
+		
+		\bibitem{itur2040}
+		\emph{Effects of Building Materials and Structures on Radio-Wave Propagation in the Range of 1 MHz to 450 GHz}, Rec. ITU-R P.2040-4, Sep. 2025.
+		
+		\bibitem{mu2022simultaneously}
+		X.~Mu, Y.~Liu, L.~Guo, J.~Lin, and R.~Schober, ``Simultaneously transmitting and reflecting (STAR) RIS aided wireless communications,'' \emph{IEEE Trans. Wireless Commun.}, vol.~21, no.~5, pp.~3083--3098, May 2022.
+		
+		\bibitem{liu2022coupled}
+		Y.~Liu, X.~Mu, R.~Schober, and H.~V.~Poor, ``Simultaneously transmitting and reflecting (STAR)-RISs: A coupled phase-shift model,'' in \emph{Proc. IEEE ICC}, May 2022, pp.~2840--2845.
+		
+		\bibitem{zuo2023joint}
+		J.~Zuo, Y.~Liu, Z.~Ding, L.~Song, and H.~V.~Poor, ``Joint design for simultaneously transmitting and reflecting (STAR) RIS assisted NOMA systems,'' \emph{IEEE Trans. Wireless Commun.}, vol.~22, no.~1, pp.~611--626, Jan. 2023.
+		
+		\bibitem{wu2022channel}
+		C.~Wu, C.~You, Y.~Liu, X.~Gu, and Y.~Cai, ``Channel estimation for STAR-RIS-aided wireless communication,'' \emph{IEEE Commun. Lett.}, vol.~26, no.~3, pp.~652--656, Mar. 2022.
+		
+		\bibitem{park2025design}
+		Y.~M.~Park, S.~S.~Hassan, Y.~K.~Tun, E.-N.~Huh, W.~Saad, and C.~S.~Hong, ``Design optimization of NOMA aided multi-STAR-RIS for indoor environments: A convex approximation imitated reinforcement learning approach,'' \emph{IEEE Trans. Mobile Comput.}, vol.~24, no.~9, pp.~7929--7946, Sep. 2025.
+		
+		\bibitem{wu2024generalized}
+		Z.-Y.~Wu and M.~Ismail, ``Generalized RIS tile exclusion strategy for indoor mmWave channels under concept drift,'' \emph{IEEE Trans. Wireless Commun.}, vol.~23, no.~10, pp.~13484--13498, Oct. 2024.
+		
+		\bibitem{lu2019learning}
+		J.~Lu, A.~Liu, F.~Dong, F.~Gu, J.~Gama, and G.~Zhang, ``Learning under concept drift: A review,'' \emph{IEEE Trans. Knowl. Data Eng.}, vol.~31, no.~12, pp.~2346--2363, Dec. 2019.
+		
+		\bibitem{yu2022surprising}
+		C.~Yu \emph{et~al.}, ``The surprising effectiveness of PPO in cooperative multi-agent games,'' in \emph{Adv. Neural Inf. Process. Syst. (NeurIPS)}, vol.~35, 2022, pp.~24611--24624.
+		
+		\bibitem{schulman2017proximal}
+		J.~Schulman, F.~Wolski, P.~Dhariwal, A.~Radford, and O.~Klimov, ``Proximal policy optimization algorithms,'' \emph{arXiv:1707.06347}, Jul. 2017.
+		
+		\bibitem{kirkpatrick2017overcoming}
+		J.~Kirkpatrick \emph{et~al.}, ``Overcoming catastrophic forgetting in neural networks,'' \emph{Proc. Natl. Acad. Sci.}, vol.~114, no.~13, pp.~3521--3526, Mar. 2017.
+		
+		\bibitem{huszar2018note}
+		F.~Husz{\'a}r, ``Note on the quadratic penalties in elastic weight consolidation,'' \emph{Proc. Natl. Acad. Sci.}, vol.~115, no.~11, pp.~E2496--E2497, Mar. 2018.
+		
+		\bibitem{schwarz2018progress}
+		J.~Schwarz \emph{et~al.}, ``Progress \& compress: A scalable framework for continual learning,'' in \emph{Proc. ICML}, PMLR vol.~80, Jul. 2018, pp.~4528--4537.
+		
+		\bibitem{rolnick2019experience}
+		D.~Rolnick, A.~Ahuja, J.~Schwarz, T.~P.~Lillicrap, and G.~Wayne, ``Experience replay for continual learning,'' in \emph{Adv. Neural Inf. Process. Syst. (NeurIPS)}, vol.~32, 2019, pp.~348--358.
+		
+		\bibitem{tang2021wireless}
+		W.~Tang \emph{et~al.}, ``Wireless communications with reconfigurable intelligent surface: Path loss modeling and experimental measurement,'' \emph{IEEE Trans. Wireless Commun.}, vol.~20, no.~1, pp.~421--439, Jan. 2021.
+		
+		\bibitem{truong2013effects}
+		K.~T.~Truong and R.~W.~Heath, Jr., ``Effects of channel aging in massive MIMO systems,'' \emph{J. Commun. Netw.}, vol.~15, no.~4, pp.~338--351, Aug. 2013.
+		
+		\bibitem{dowson1982frechet}
+		D.~C.~Dowson and B.~V.~Landau, ``The Fr{\'e}chet distance between multivariate normal distributions,'' \emph{J. Multivar. Anal.}, vol.~12, no.~3, pp.~450--455, Sep. 1982.
+		
+		\bibitem{bjornson2014optimal}
+		E.~Bj{\"o}rnson, M.~Bengtsson, and B.~Ottersten, ``Optimal multiuser transmit beamforming: A difficult problem with a simple solution structure [lecture notes],'' \emph{IEEE Signal Process. Mag.}, vol.~31, no.~4, pp.~142--148, Jul. 2014.
+		
+		\bibitem{sena2020massive}
+		A.~S.~de~Sena \emph{et~al.}, ``Massive MIMO-NOMA networks with imperfect SIC: Design and fairness enhancement,'' \emph{IEEE Trans. Wireless Commun.}, vol.~19, no.~9, pp.~6100--6115, Sep. 2020.
+		
+		\bibitem{aljundi2018memory}
+		R.~Aljundi, F.~Babiloni, M.~Elhoseiny, M.~Rohrbach, and T.~Tuytelaars, ``Memory aware synapses: Learning what (not) to forget,'' in \emph{Proc. ECCV}, LNCS vol.~11207, 2018, pp.~144--161.
+		
+	\end{thebibliography}
+	
+\end{document}

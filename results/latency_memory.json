@@ -1,0 +1,94 @@
+{
+  "hardware": {
+    "cpu_model": "Intel(R) Xeon(R) CPU @ 2.30GHz",
+    "python": "3.12.16",
+    "torch": "2.16.0+cpu",
+    "num_threads": 1
+  },
+  "param_counts": {
+    "bs_actor": 8534,
+    "ris_actor_each": 6990,
+    "ris_actors_total": 13980,
+    "critic": 32129,
+    "total": 54643
+  },
+  "obs_dims": {
+    "bs": 52,
+    "ris": 32,
+    "state": 116
+  },
+  "act_dims": {
+    "bs": 11,
+    "ris": 7
+  },
+  "memory": {
+    "ewc_1anchor_mb": 0.874288,
+    "ewc_6anchor_mb": 3.060008,
+    "ewc_6anchor_actor_only_mb": 1.260784,
+    "dprev_mb": 0.464,
+    "total_continual_6anchor_mb": 3.524008,
+    "total_actor_only_6anchor_mb": 1.724784,
+    "clear_replay_5000_mb": 5.16,
+    "bs_deploy_kb": 34.136,
+    "ris_deploy_kb": 27.96
+  },
+  "latency_ms": {
+    "critical_path_backend": "c99_compiled",
+    "c99_parity_max_err": 6.046687314310932e-08,
+    "pytorch_nn_mean": 0.4087626510040536,
+    "pytorch_nn_p99": 0.7415469901434334,
+    "blas_nn_mean": 0.07718185580461068,
+    "blas_nn_p99": 0.24753179030085556,
+    "numpy_blas_nn_mean": 0.20078582499960854,
+    "numpy_blas_critical_path_mean": 0.9594072430008964,
+    "features_heur_rzf_cophasing_mean": 0.10463393499703671,
+    "critical_path_compute_mean": 0.1818157908016474,
+    "critical_path_compute_p99": 0.5164526499447677,
+    "lmmse_17_per_block_mean": 0.03947486800052502,
+    "lmmse_17_amortized_slot_mean": 0.009868717000131255,
+    "lmmse_33_per_block_mean": 0.04121292950185307,
+    "control_link_100mbps_N64_ms": 0.008199999999999999,
+    "pin_switching_ms": 0.005,
+    "e2e_critical_path_mean_ms": 0.20488450780177858,
+    "e2e_critical_path_p99_ms": 0.5395213669448989,
+    "deadline_miss_rate_0p5ms": 0.013,
+    "deadline_miss_fallback_loss_pct": 0.11505685380699912,
+    "w2_blk_ue_async_mean": 0.16145700799415863,
+    "w2_blk_ue_async_p99": 0.4404992700438013,
+    "w2_full_12x12_async_mean": 0.23792413199453222,
+    "w2_diag_mean": 0.12781267400578145,
+    "pilot_17_burst_ms": 0.15178571428571427,
+    "pilot_17_amortized_slot_ms": 0.03794642857142857,
+    "pilot_33_burst_ms": 0.29464285714285715,
+    "ao_blas_1start_mean": 9.69536820000485,
+    "ao_blas_5start_mean": 30.984989449962086,
+    "ao_pytorch_1start_mean": 368.76767820003806,
+    "ao_pytorch_5start_mean": 514.9965336000605,
+    "speedup_e2e_vs_ao_blas_1start": 47.32113864550907,
+    "speedup_e2e_vs_ao_blas_5start": 151.2314902790962,
+    "async_fisher_ac_spawn_ms": 6.226033000075404,
+    "async_fisher_ac_bg_ms": 221.6357130000688,
+    "async_fisher_ao_spawn_ms": 6.295695999597228,
+    "async_fisher_ao_bg_ms": 37.84777900000336,
+    "ppo_train_background_ms_per_ep": 416.1957860000257,
+    "fits_0p5ms_slot_budget": true,
+    "fits_0p5ms_p99_budget": false
+  },
+  "control_link_100mbps": {
+    "N32": {
+      "raw_bits": 336,
+      "framed_bits": 420,
+      "latency_us_100mbps": 4.2
+    },
+    "N64": {
+      "raw_bits": 656,
+      "framed_bits": 820,
+      "latency_us_100mbps": 8.2
+    },
+    "N128": {
+      "raw_bits": 1296,
+      "framed_bits": 1620,
+      "latency_us_100mbps": 16.2
+    }
+  }
+}

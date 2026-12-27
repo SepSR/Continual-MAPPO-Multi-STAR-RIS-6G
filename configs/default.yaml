@@ -1,0 +1,170 @@
+# Single Source of Truth (v4) — Overloaded M_t=2 < U=4 Multi-STAR-RIS Indoor Clustered NOMA
+# Channel-model-grounded 28 GHz indoor simulation:
+#   - 3GPP TR 38.901 Table 7.3-1 directional BS element pattern (8 dBi max, boresight +x)
+#   - Consistent Friis 20 log10(d) free-space spreading + exact ITU-R P.2040-4 Fresnel concrete walls
+#   - 3GPP spatially correlated shadow fading (sigma_SF = 3.0 dB, d_cor = 10 m)
+#   - Symmetric 3GPP Clause 7.6.4.1 Portrait self-blocking (30 dB) on specular LoS (ablated vs full-link)
+#   - Tang et al. (IEEE TWC 2021, Eq. 20) RIS path loss (cos theta_dep on LoS, floor on scattered NLoS)
+#   - Mode-Switched TS-Pilot / ES-Data (Wu et al., IEEE CL 2022): N_g=4/face -> tau_p=17 rank-8 identifiable
+#     per face with ZERO 3 dB pilot-splitting loss; N_g=8/face -> tau_p=33 full-res for STAR & 180-deg RIS!
+#   - Per-UE Blind Regularized 2-Wasserstein detector W_2^max(t) = max_u W_{2,u}(t) (4 x 3x3 PD, ZERO chi!)
+#   - BS-hosted modular CTDE actors + two-sided [alpha_min, alpha_max] QoS projection + FIFO Multi-Anchor EWC
+
+system:
+  fc_ghz: 28.0                    # Carrier frequency (GHz), lambda_c = 10.714 mm
+  bandwidth_hz: 200.0e6           # 5G NR FR2 component carrier bandwidth B (200 MHz, block flat-fading + 16-subband OFDM validation)
+  srs_bw_hz: 10.0e6               # UL SRS allocation bandwidth B_SRS (10 MHz, comb-4 FDM)
+  coherence_bw_hz: 10.0e6         # Legacy alias kept equal to srs_bw_hz for backward compatibility
+  subcarrier_spacing_hz: 120.0e3  # 5G NR FR2 SCS Delta_f = 120 kHz
+  N0_dbm_hz: -174.0               # Thermal noise PSD (dBm/Hz)
+  noise_figure_ue_db: 7.0         # Downlink UE receiver noise figure NF_UE (dB) -> sigma_n^2 = -83.99 dBm
+  noise_figure_bs_db: 5.0         # Uplink BS receiver noise figure NF_BS (dB) for UL SRS estimation
+  Pmax_dbm: 33.0                  # Max BS downlink transmit power (33 dBm = 2 W; EIRP=44 dBm within 3GPP TR 38.104 Local Area BS)
+  P_ue_srs_dbm: 23.0              # UE uplink SRS transmit power (23 dBm = 200 mW, 3GPP Power Class 3)
+  K_ris: 2                        # Number of flush STAR-RIS panels
+  U_ues: 4                        # Number of single-element patch UEs
+  G_clusters: 2                   # Number of NOMA clusters (2 UEs/cluster)
+  Mt_bs: 2                        # Overloaded BS ULA (M_t = 2 < U = 4, along y-axis, d = lambda_c/2)
+  N_elements_default: 64          # Default STAR-RIS aperture (8x8 UPA, 4.29x4.29 cm, d_F = 0.69 m)
+  N_elements_sweep: [32, 64, 128]
+  ris_mode_default: "star_coupled" # PRIMARY: passive reciprocal coupled phase shift |theta^T - theta^R| = pi/2
+  r_min_bps_hz: 0.5               # Per-UE minimum QoS spectral efficiency (bps/Hz -> Gamma_min = -3.83 dB)
+  G_bs_dbi: 8.0                   # 3GPP TR 38.901 Table 7.3-1 max directional BS element gain (dBi)
+  G_ue_dbi: 3.0                   # Single-element 28 GHz UE patch antenna gain (dBi)
+  G_cell_linear: 4.0              # Tang et al. (IEEE TWC 2021) hemispherical RIS cell gain (6.02 dBi)
+
+geometry:
+  room_width_x: 20.0              # Floor width X (m)
+  room_length_y: 20.0             # Floor length Y (m)
+  ceiling_height_z: 3.5           # Ceiling height (m)
+  wall_x: 10.0                    # Full-height (3.5 m) 10 cm structural concrete wall at x = 10 m
+  wall_y: 10.0                    # East wing cross-wall (10 cm concrete, x in [10, 20]) dividing R2 & R4
+  wall_x_height_z: 3.5            # Full ceiling height
+  wall_y_height_z: 3.5            # Full ceiling height
+  corridor_y_bounds: [8.5, 11.5]  # West entry corridor walls (8 cm concrete, x in [0, 5.2]); open foyer x in [5.2, 10]
+  corridor_wall_x_end: 5.2        # Guarantees 0 wall hits BS->RIS AND >=1 wall hit BS->UE across R1-R4 & D1/D2
+  corridor_wall_thickness_m: 0.08 # 8 cm precast concrete corridor walls -> ITU-R Fresnel TL = 37.2-39.1 dB
+  doorway_width: 1.6              # Doorway opening width (m)
+  doorway_height: 2.2             # Doorway opening height (m)
+  doorways:
+    - {wall: "x", pos: 10.0, center: 2.0, width: 1.6}    # D1: R1 <-> R2 doorway (Cluster 1)
+    - {wall: "x", pos: 10.0, center: 18.0, width: 1.6}   # D2: R3 <-> R4 doorway (Cluster 2)
+  p_bs: [3.0, 10.0, 3.5]          # Ceiling BS facing +x (all 4 rooms in forward hemisphere; |a1^H a2|/2 = 0.032)
+  bs_boresight: [1.0, 0.0, 0.0]   # Directional +x boresight (3GPP Table 7.3-1 A_E(theta, phi))
+  p_ris:
+    - [10.0, 6.0, 2.2]            # STAR-RIS 1 flush RF-transparent aperture in x=10 wall (R1 / R2)
+    - [10.0, 14.0, 2.2]           # STAR-RIS 2 flush RF-transparent aperture in x=10 wall (R3 / R4)
+  ris_normal: [1.0, 0.0, 0.0]     # Outward normal from Reflection side (x<10) to Transmission side (x>10)
+  z_ue: 1.2                       # UE handset height (m)
+  d_min: 1.8                      # Far-field distance floor > edge-to-edge Fraunhofer d_F(N=128) = 1.71 m
+  room_bounds:
+    1: [3.4, 7.6, 1.5, 6.5]       # Room 1 (West-South, R-side)
+    2: [12.4, 18.2, 1.5, 6.5]     # Room 2 (East-South, T-side)
+    3: [3.4, 7.6, 13.5, 18.5]     # Room 3 (West-North, R-side)
+    4: [12.4, 18.2, 13.5, 18.5]   # Room 4 (East-North, T-side)
+  subzone_x:
+    T_A: [[5.6, 7.6], [3.4, 5.4], [5.6, 7.6], [3.4, 5.4]]
+    T_B: [[12.4, 14.8], [15.2, 18.2], [12.4, 14.8], [15.2, 18.2]]
+    T_C: [[4.2, 7.4], [12.4, 16.8], [4.2, 7.4], [12.4, 16.8]]
+    T_D: [[5.6, 7.6], [3.4, 5.4], [5.6, 7.6], [3.4, 5.4]]  # Same rooms as T_A (ZERO chi flip!) + asymmetric shutter
+
+channel:
+  wall_material: "concrete"
+  wall_thickness_m: 0.10          # 10 cm structural concrete slab -> Fresnel TL = 46.1-48.5 dB at 28 GHz
+  itur_materials:
+    concrete:     {a: 5.24, b: 0.0, c: 0.0462, d: 0.7822}
+    plasterboard: {a: 2.73, b: 0.0, c: 0.0085, d: 0.9395}
+    brick:        {a: 3.91, b: 0.0, c: 0.0238, d: 0.1600}
+  wall_loss_override_db: null
+  sigma_sf_los_db: 3.0            # 3GPP TR 38.901 InH-LOS shadow fading std (dB)
+  d_cor_sf_m: 10.0                # 3GPP Gudmundson spatial decorrelation distance (m)
+  self_block_loss_db: 30.0        # Symmetric 3GPP Clause 7.6.4.1 Portrait self-blocking (dB)
+  self_block_phi_center_deg: 260.0
+  self_block_phi_span_deg: 120.0
+  self_block_theta_center_deg: 100.0
+  self_block_theta_span_deg: 80.0
+  shutter_td_ris_loss_db: [10.0, 4.0, 10.0, 4.0]    # T_D same-room asymmetric shutter on R1/R3 RIS paths (ZERO chi flip!)
+  shutter_td_dir_loss_db: [22.0, 12.0, 22.0, 12.0]  # T_D concurrent direct-path shutter attenuation in R1/R3
+  insertion_loss_db: 0.0          # Default lossless; ablated at 3.0 dB
+  phase_quant_bits: 0             # 0 = continuous; ablated at 1, 2, 3, 4 bits
+  K_rician_bs_ris_db: 10.0        # Static BS-RIS Rician factor kappa_br (dB)
+  K_rician_direct_db: 6.0         # Unblocked direct Rician factor (dB)
+  K_rician_ris_ue_db: 6.0         # Unblocked RIS-UE Rician factor kappa_ru (dB)
+  spatial_corr_rho: 0.85          # Kronecker exponential spatial correlation rho_s
+  velocity_mps: 1.2               # Single physical pedestrian speed v = 1.2 m/s (f_D = 112.0 Hz)
+  slot_duration_s: 0.5e-3         # Control slot interval Delta_t = 0.5 ms (56 OFDM symbols @ 120 kHz SCS)
+  macro_stride_s: 0.05            # Smooth inter-episode pedestrian stride (0.06 m @ 1.2 m/s; 4.8 m walk = 4.0 s = 80 ep.)
+  ofdm_symbols_per_slot: 56       # 4 NR slots x 14 symbols @ 120 kHz SCS
+  Ng_subarrays: 4                 # Mode-Switched TS-Pilot subarrays per face (tau_p = 2*K*N_g + 1 = 17 symbols; N_g=8 -> 33 symbols)
+  Ng_subarrays_full: 8            # Full-resolution subarrays per face (tau_p = 33 symbols)
+  T_blk_slots: 4                  # Pilot block length (4 slots = 2.0 ms)
+  pipeline_lag_slots: 1           # Verified T_E2E < Delta_t = 0.5 ms -> 1-slot real-time pipeline!
+  sic_residual_coeff: 0.25        # Imperfect SIC residual xi_SIC = 0.25 * sigma_eff^2 (de Sena et al., IEEE TWC 2020)
+  sigma_e2_default: 0.0
+  sigma_e2_sweep: [0.0, 0.01, 0.05, 0.10, 0.20]
+  rms_delay_spread_ns: 30.0
+
+drift_detector:
+  metric_default: "w2_blk_ue"     # Per-UE block-diagonal 2-Wasserstein sqrt(sum_u W_{2,u}^2) via exact 2x2 closed form (f_{t,u} in R^2)
+  window_W: 40                    # Sliding window length W = 40 >> d_u = 2
+  reg_delta: 1.0e-3               # Fixed isotropic Tikhonov regularization Sigma_{t,u} = S_{t,u} + delta I_2 (strictly PD!)
+  clamp_floor: 1.0e-4             # Physical -40 dB receiver SNR floor c_0 inside log10(P/sigma_n^2 + c_0)
+  persistence_slots: 3            # Consecutive exceedances to confirm drift
+  lockout_slots: 80               # Post-trigger lockout (2W)
+  warmup_episodes: 15             # Consolidation warm-up guard
+  min_fisher_samples: 64          # Minimum clean samples M_min before consolidation
+  threshold_percentile: 99.9      # Independent calibration rule: 1.05x worst-case P99.9
+
+marl:
+  T_ep_slots: 50                  # Slots per episode (25 ms fast-fading burst; full-batch rollout = 50)
+  episodes_per_phase: 80          # Episodes per regime phase (4,000 slots/phase)
+  oracle_episodes: 180            # Converged Specialist Oracle budget (cosine LR decay -> strictly >= Continual MAPPO!)
+  joint_episodes: 280             # Privileged Multi-Task Joint budget pretrained on {T_A, T_B, T_C} (unseen T_D!)
+  hidden_dim_bs: 64               # BS actor 2x64 MLP + LayerNorm + Tanh
+  hidden_dim_ris: 64              # RIS actor 2x64 MLP + LayerNorm + Tanh (N-invariant!)
+  hidden_dim_critic: 128          # Centralized critic 2x128 MLP + LayerNorm + Tanh
+  lr_actor: 3.0e-3                # Adam actor LR
+  lr_critic: 5.0e-3               # Adam critic LR
+  gamma: 0.10                     # Short-horizon discount gamma_d (ablated vs 0.0 & 0.90)
+  gae_lambda: 0.90                # GAE lambda
+  clip_eps: 0.2                   # PPO clip epsilon_clip
+  ppo_epochs: 6                   # PPO epochs per full-batch update
+  update_every_episodes: 1        # Full-batch PPO update (batch = T_ep = 50)
+  minibatch_size: 50
+  value_loss_coef: 0.5            # c_1
+  entropy_coef: 0.005             # c_2
+  max_grad_norm: 0.5
+  qos_penalty_kappa: 8.0          # Initial / baseline soft-QoS penalty
+  use_residual_policy: true       # v5: Bounded zero-initialized residual policy on Blind Heuristic manifold
+  residual_init_gain: 0.01        # Near-zero output layer gain -> Episode 0 starts on Blind Heuristic
+  residual_init_log_std: -1.1     # Small initial exploration std (~0.33, tuned on val seeds 1001..1003)
+  residual_bound: 6.0             # Bounded residual delta_a in [-6, 6]
+  residual_nu_base: -3.5          # Blind heuristic near-zero nulling logit (nu ~ 0.029, non-vanishing gradient)
+  use_primal_dual_qos: true       # v5: Online Primal-Dual Adaptive Lagrangian QoS multipliers kappa_u
+  qos_target_violation: 0.015     # Target per-UE QoS violation rate epsilon_QoS (1.5%)
+  qos_dual_lr: 10.0               # Dual step size eta_kappa
+  qos_kappa_min: 4.0              # Lower clamp kappa_min
+  qos_kappa_max: 26.0             # Upper clamp kappa_max
+  ewc_lambda_actor: 5000.0        # Validation-selected Actor-Only Multi-Anchor EWC (FIFO eviction, R <= 6)
+  ewc_lambda_critic: 0.0          # Actor-Only EWC (Critic EWC ablated at 1666.67)
+  ewc_gamma: 0.70                 # Online EWC [12] decay factor
+  ewc_max_anchors: 6              # Max anchors (FIFO eviction when R > R_max)
+  fisher_buffer_size: 500         # Uniform reservoir M_F
+  periodic_ewc_interval: 25
+  replay_buffer_size: 5000
+  replay_bc_coef: 0.2
+  mas_lambda_actor: 1500.0
+  mas_lambda_critic: 500.0
+  l2_lambda: 200.0
+
+experiments:
+  num_seeds: 10                   # Unified 10 seeds (42..51)
+  base_seed: 42
+  val_seeds: [1001, 1002, 1003]   # 3 independent validation seeds for tuning ALL continual baselines fairly!
+  eval_suite_episodes: 8          # 400 held-out slots per (regime, seed)
+  pmax_sweep_dbm: [15, 20, 25, 30, 33, 38]
+  lambda_ewc_sweep: [0, 100, 500, 1500, 5000, 15000]
+  ao_num_starts: 5
+  ao_iters: 80
+  ao_tol: 1.0e-4
+  max_workers: 3                  # Strictly capped at 3 for Intel Core i5-1135G7 shared-VRAM Iris Xe stability!

@@ -1,0 +1,155 @@
+{
+  "val_seeds": [
+    1001,
+    1002,
+    1003
+  ],
+  "summary": {
+    "ao_1500": {
+      "family": "actor_only_ewc",
+      "zs_all_6ph": 1.3985321899973238,
+      "zs_6ph_TA": 1.7002303188651189,
+      "end_T_B": 1.6828694174207655,
+      "end_T_D": 0.8836092128413814,
+      "val_score_gbps": 1.3408857525641986
+    },
+    "ao_5000": {
+      "family": "actor_only_ewc",
+      "zs_all_6ph": 1.388766864334932,
+      "zs_6ph_TA": 1.6810149656760667,
+      "end_T_B": 1.6762150872228485,
+      "end_T_D": 0.8711793930009873,
+      "val_score_gbps": 1.331232052223425
+    },
+    "ao_15000": {
+      "family": "actor_only_ewc",
+      "zs_all_6ph": 1.3868443188459374,
+      "zs_6ph_TA": 1.6863434842286644,
+      "end_T_B": 1.6545791104762362,
+      "end_T_D": 0.8764126345803325,
+      "val_score_gbps": 1.326170095687111
+    },
+    "ac_1500": {
+      "family": "continual_mappo",
+      "zs_all_6ph": 1.3926407825508191,
+      "zs_6ph_TA": 1.6897208623828093,
+      "end_T_B": 1.6722363127633588,
+      "end_T_D": 0.8805860341808648,
+      "val_score_gbps": 1.3345259780114656
+    },
+    "ac_5000": {
+      "family": "continual_mappo",
+      "zs_all_6ph": 1.392577275972956,
+      "zs_6ph_TA": 1.6876791835744642,
+      "end_T_B": 1.6820564762487031,
+      "end_T_D": 0.8773633791239733,
+      "val_score_gbps": 1.336143601829647
+    },
+    "on_1500": {
+      "family": "online_ewc",
+      "zs_all_6ph": 1.3768946106364124,
+      "zs_6ph_TA": 1.6646081755232747,
+      "end_T_B": 1.677788960569508,
+      "end_T_D": 0.8814613554697539,
+      "val_score_gbps": 1.3282598843280216
+    },
+    "on_5000": {
+      "family": "online_ewc",
+      "zs_all_6ph": 1.383161618740263,
+      "zs_6ph_TA": 1.6737422512496851,
+      "end_T_B": 1.6747781138374016,
+      "end_T_D": 0.8763158777828447,
+      "val_score_gbps": 1.3293543072751932
+    },
+    "on_15000": {
+      "family": "online_ewc",
+      "zs_all_6ph": 1.3881422543060147,
+      "zs_6ph_TA": 1.6846800137603761,
+      "end_T_B": 1.667490651019684,
+      "end_T_D": 0.8814728953251872,
+      "val_score_gbps": 1.3313120137392251
+    },
+    "mas_500": {
+      "family": "continual_mas",
+      "zs_all_6ph": 1.3643542330152034,
+      "zs_6ph_TA": 1.6198712164350677,
+      "end_T_B": 1.6601953205784026,
+      "end_T_D": 0.8717045615502421,
+      "val_score_gbps": 1.3151520870397628
+    },
+    "mas_1500": {
+      "family": "continual_mas",
+      "zs_all_6ph": 1.3747367308255558,
+      "zs_6ph_TA": 1.655327378975506,
+      "end_T_B": 1.6519974091789429,
+      "end_T_D": 0.8715003302600914,
+      "val_score_gbps": 1.3182428002725364
+    },
+    "mas_5000": {
+      "family": "continual_mas",
+      "zs_all_6ph": 1.3744682299494018,
+      "zs_6ph_TA": 1.6578137644532547,
+      "end_T_B": 1.661278979473592,
+      "end_T_D": 0.8807919251363581,
+      "val_score_gbps": 1.3227518411271884
+    },
+    "l2_50": {
+      "family": "continual_l2",
+      "zs_all_6ph": 1.3531036811414285,
+      "zs_6ph_TA": 1.63234168100857,
+      "end_T_B": 1.6434697451324138,
+      "end_T_D": 0.8661188598554596,
+      "val_score_gbps": 1.3039489918176825
+    },
+    "l2_200": {
+      "family": "continual_l2",
+      "zs_all_6ph": 1.3680803239191885,
+      "zs_6ph_TA": 1.6658461096400066,
+      "end_T_B": 1.646304330269184,
+      "end_T_D": 0.860554985643458,
+      "val_score_gbps": 1.3107549909377547
+    },
+    "clr_0.2": {
+      "family": "continual_clear",
+      "zs_all_6ph": 1.3703934964080204,
+      "zs_6ph_TA": 1.6613332063699662,
+      "end_T_B": 1.6899070124862208,
+      "end_T_D": 0.8734447359623436,
+      "val_score_gbps": 1.3260346853161513
+    },
+    "clr_0.5": {
+      "family": "continual_clear",
+      "zs_all_6ph": 1.3854904612415089,
+      "zs_6ph_TA": 1.7016359246305512,
+      "end_T_B": 1.7329361543829431,
+      "end_T_D": 0.8688098852560522,
+      "val_score_gbps": 1.3431817405305033
+    }
+  },
+  "selected": {
+    "actor_only_ewc": {
+      "lambda_actor": 1500.0,
+      "lambda_critic": 0.0
+    },
+    "continual_mappo": {
+      "lambda_actor": 5000.0,
+      "lambda_critic": 1666.67
+    },
+    "online_ewc": {
+      "lambda_actor": 15000.0,
+      "lambda_critic": 0.0,
+      "ewc_gamma": 0.7
+    },
+    "continual_mas": {
+      "lambda_actor": 5000.0,
+      "lambda_critic": 1666.67
+    },
+    "continual_l2": {
+      "lambda_actor": 200.0,
+      "lambda_critic": 200.0
+    },
+    "continual_clear": {
+      "replay_bc_coef": 0.5
+    }
+  }
+}

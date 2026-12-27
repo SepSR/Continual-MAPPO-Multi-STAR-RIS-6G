@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.dll
+*.pyd
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+
+# Backups & OS
+*.orig
+*.bak
+*.tmp
+.DS_Store
+Thumbs.db
+
+# LaTeX build artifacts
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.synctex(busy)
+*.toc
+
+# Local heavy caches / checkpoints
+results/checkpoints*/
+results_archive*/

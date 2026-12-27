@@ -1,0 +1,40 @@
+cff-version: 1.2.0
+title: "Continual MAPPO for Mobility-Aware 6G Multi-STAR-RIS Indoor NOMA Networks"
+message: "If you use this software or results in your research, please cite the accompanying manuscript."
+type: software
+authors:
+  - family-names: Rahmani
+    given-names: Sepehr
+    email: sepsr2679@gmail.com
+    affiliation: Imam Khomeini International University, Qazvin, Iran
+  - family-names: Rahmani
+    given-names: Sana
+    email: sanaw.rah@gmail.com
+    affiliation: Imam Khomeini International University, Qazvin, Iran
+  - family-names: Rahmani
+    given-names: Sina
+    email: sinarahmani82@gmail.com
+    affiliation: Islamic Azad University, Qazvin Branch, Iran
+repository-code: "https://github.com/SepSR/Continual-MAPPO-Multi-STAR-RIS-6G"
+license: MIT
+keywords:
+  - 6G
+  - STAR-RIS
+  - NOMA
+  - Continual Learning
+  - Multi-Agent Reinforcement Learning
+  - MAPPO
+  - Concept Drift
+  - Elastic Weight Consolidation
+preferred-citation:
+  type: article
+  title: "Continual MAPPO for Mobility-Aware 6G Multi-STAR-RIS Indoor NOMA Networks"
+  authors:
+    - family-names: Rahmani
+      given-names: Sepehr
+    - family-names: Rahmani
+      given-names: Sana
+    - family-names: Rahmani
+      given-names: Sina
+  journal: "IEEE Wireless Communications Letters"
+  year: 2026
